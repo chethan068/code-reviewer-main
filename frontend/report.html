@@ -3,16 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Intelligent Code Reviewer - Analysis Report</title>
+    <title>Intelligent Code Reviewer - Report</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-c.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-cpp.min.js"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-okaidia.min.css" rel="stylesheet" />
     <style>
         body { font-family: 'Inter', sans-serif; background-color: #111827; }
-        .code-viewer { font-family: 'Fira Code', monospace; }
-        .line-highlight { background-color: rgba(255, 255, 0, 0.1); }
-        /* Custom scrollbar for webkit browsers */
+        .code-viewer { font-family: 'Fira Code', monospace; font-size: 0.875rem; }
+        .line-highlight { background-color: rgba(255, 255, 0, 0.15); display: block; width: 100%; }
         ::-webkit-scrollbar { width: 8px; }
         ::-webkit-scrollbar-track { background: #1f2937; }
         ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 4px; }
@@ -20,170 +23,198 @@
     </style>
     <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
 </head>
-<body class="text-gray-300">
+<body class="text-gray-300 h-screen flex flex-col overflow-hidden">
 
-    <div id="loading-spinner" class="fixed inset-0 bg-gray-900 bg-opacity-80 flex items-center justify-center z-50">
-        <div class="animate-spin rounded-full h-32 w-32 border-t-2 border-b-2 border-blue-500"></div>
+    <!-- Loading Spinner -->
+    <div id="loading-spinner" class="fixed inset-0 bg-gray-900 z-50 flex flex-col items-center justify-center">
+        <div class="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-blue-500 mb-4"></div>
+        <p class="text-xl font-semibold animate-pulse">Fetching Analysis Report...</p>
     </div>
 
-    <div id="report-container" class="hidden">
+    <!-- Main Content -->
+    <div id="report-container" class="hidden flex-1 flex flex-col h-full">
+        
         <!-- Header -->
-        <header class="bg-gray-800 border-b border-gray-700 p-4 sticky top-0 z-10">
+        <header class="bg-gray-800 border-b border-gray-700 p-4 shadow-md z-10">
             <div class="max-w-7xl mx-auto flex justify-between items-center">
                 <div>
-                    <h1 id="file-name" class="text-xl font-bold text-white"></h1>
-                    <p class="text-sm text-gray-400">Analysis Report</p>
+                    <h1 id="file-name" class="text-xl font-bold text-white flex items-center gap-2">
+                        <svg class="w-6 h-6 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                        Loading...
+                    </h1>
+                    <p class="text-sm text-gray-400 mt-1">AI-Powered Code Review</p>
                 </div>
                 <div class="flex items-center space-x-6">
-                    <div class="text-center">
-                        <span id="health-score" class="text-3xl font-bold text-yellow-400"></span>
-                        <p class="text-xs text-gray-400">Code Health</p>
-                    </div>
-                    <div class="flex space-x-4">
-                        <div id="critical-badge" class="bg-red-500 text-white px-3 py-1 rounded-full text-sm font-semibold"></div>
-                        <div id="major-badge" class="bg-orange-500 text-white px-3 py-1 rounded-full text-sm font-semibold"></div>
-                        <div id="minor-badge" class="bg-blue-500 text-white px-3 py-1 rounded-full text-sm font-semibold"></div>
+                    <div id="badges-container" class="flex space-x-2">
+                        <!-- Badges injected by JS -->
                     </div>
                 </div>
             </div>
         </header>
 
-        <!-- Main Content -->
-        <main class="max-w-7xl mx-auto mt-4 grid grid-cols-12 gap-6 p-4">
-            <!-- Left Panel: Issue Navigator -->
-            <aside class="col-span-4 h-[calc(100vh-120px)] overflow-y-auto">
-                <div class="space-y-6">
-                    <div>
-                        <h2 class="text-lg font-semibold mb-3 text-white">Static Analysis Findings</h2>
-                        <div id="static-issues-list" class="space-y-2"></div>
-                    </div>
-                    <div>
-                        <h2 class="text-lg font-semibold mb-3 text-white">Deep Analysis Findings (AI)</h2>
-                        <div id="llm-issues-list" class="space-y-2"></div>
-                    </div>
+        <!-- Content Grid -->
+        <main class="flex-1 max-w-7xl mx-auto w-full grid grid-cols-12 gap-0 lg:gap-6 p-0 lg:p-4 overflow-hidden">
+            
+            <!-- Left Panel: Issues List -->
+            <aside class="col-span-12 lg:col-span-4 bg-gray-800 lg:rounded-lg border-b lg:border border-gray-700 flex flex-col h-[40vh] lg:h-full overflow-hidden">
+                <div class="p-4 border-b border-gray-700 bg-gray-800">
+                    <h2 class="text-lg font-semibold text-white">Findings</h2>
+                </div>
+                <div id="issues-list" class="flex-1 overflow-y-auto p-4 space-y-3">
+                    <!-- Issues injected by JS -->
                 </div>
             </aside>
 
             <!-- Right Panel: Code Viewer -->
-            <section class="col-span-8 relative">
-                 <div class="bg-gray-900 rounded-lg h-[calc(100vh-120px)] overflow-y-auto">
-                    <pre class="code-viewer w-full"><code id="code-block" class="language-java"></code></pre>
-                 </div>
+            <section class="col-span-12 lg:col-span-8 bg-gray-900 lg:rounded-lg border-t lg:border border-gray-700 flex flex-col h-full overflow-hidden relative">
+                <div class="absolute top-2 right-4 z-10 text-xs text-gray-500 font-mono" id="lang-display"></div>
+                <div class="flex-1 overflow-auto p-4 custom-scrollbar">
+                    <pre class="code-viewer m-0"><code id="code-block" class="language-none"></code></pre>
+                </div>
             </section>
         </main>
     </div>
 
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            loadReportData();
+        document.addEventListener('DOMContentLoaded', async () => {
+            // 1. Get Report ID from URL
+            const pathSegments = window.location.pathname.split('/');
+            const reportId = pathSegments[pathSegments.length - 1];
+
+            if (!reportId) {
+                alert("No report ID found in URL.");
+                return;
+            }
+
+            // 2. Fetch Real Data from Backend
+            try {
+                const response = await fetch(`/api/report/${reportId}`);
+                if (!response.ok) throw new Error("Report not found");
+                const data = await response.json();
+                
+                renderReport(data);
+            } catch (error) {
+                document.getElementById('loading-spinner').innerHTML = `
+                    <div class="text-center text-red-400">
+                        <p class="text-2xl font-bold">Error Loading Report</p>
+                        <p class="mt-2">${error.message}</p>
+                    </div>`;
+            }
         });
 
-        // This function simulates fetching the report data from your backend.
-        // In a real application, this would make a fetch() call.
-        async function loadReportData() {
-            const loadingSpinner = document.getElementById('loading-spinner');
-            const reportContainer = document.getElementById('report-container');
+        function renderReport(data) {
+            // Hide spinner, show content
+            document.getElementById('loading-spinner').classList.add('hidden');
+            document.getElementById('report-container').classList.remove('hidden');
 
-            // --- THIS IS MOCK DATA. Your backend will provide this. ---
-            const mockReportData = {
-                id: "abc-123-def-456",
-                fileName: "UserService.java",
-                codeHealth: "C+",
-                issueCounts: { critical: 1, major: 2, minor: 3 },
-                fileContent: `package com.example.service;\n\nimport com.example.model.User;\nimport java.util.ArrayList;\nimport java.util.List;\n\npublic class UserService {\n    public User getUser(String id, List<User> users) {\n        for (User user : users) {\n            if (user.getId().equals(id)) {\n                return user;\n            }\n        }\n        return null;\n    }\n\n    public void processUsers(List<User> users) {\n        String info = null;\n        for(int i=0; i<users.size(); i++) {\n            User u = users.get(i);\n            if(u.getRole() == "ADMIN"){\n                System.out.println(info.toUpperCase()); // Potential NPE\n            }\n        }\n    }\n}\n`,
-                findings: [
-                    { type: 'static', severity: 'minor', line: 20, message: "String literal comparison using '=='", description: "The '==' operator compares object references, not values. Use '.equals()' to compare the content of strings." },
-                    { type: 'llm', severity: 'critical', line: 22, message: "Potential NullPointerException", description: "The variable 'info' is initialized to null and is dereferenced without a null check inside the loop, which will cause a NullPointerException if the condition is met." },
-                    { type: 'llm', severity: 'major', line: 8, message: "Inefficient user lookup", description: "Iterating through a list to find a user is inefficient for large lists (O(n) complexity). Consider using a Map for constant-time lookups (O(1))." },
-                    { type: 'static', severity: 'minor', line: 18, message: "For loop can be replaced with a foreach loop", description: "The for loop can be simplified to a more readable foreach loop." },
-                     { type: 'static', severity: 'minor', line: 1, message: "Missing a Javadoc comment.", description: "Each class should have a Javadoc comment." },
-                     { type: 'llm', severity: 'major', line: 17, message: "Mutable list parameter", description: "The 'users' list can be modified by this method, which might be an unintended side effect. Consider using an unmodifiable list or creating a copy." }
-                ]
-            };
-            // --- END OF MOCK DATA ---
-
-            // In a real app, you would get the report ID from the URL
-            // const reportId = window.location.pathname.split('/').pop();
-            // const response = await fetch(\`/api/report/\${reportId}\`);
-            // const reportData = await response.json();
-            const reportData = mockReportData;
-
-            // Simulate network delay
-            setTimeout(() => {
-                populateReport(reportData);
-                loadingSpinner.classList.add('hidden');
-                reportContainer.classList.remove('hidden');
-            }, 1000);
-        }
-
-        function populateReport(data) {
-            // Header
-            document.getElementById('file-name').textContent = data.fileName;
-            document.getElementById('health-score').textContent = data.codeHealth;
-            document.getElementById('critical-badge').textContent = `🔴 ${data.issueCounts.critical} Critical`;
-            document.getElementById('major-badge').textContent = `🟠 ${data.issueCounts.major} Major`;
-            document.getElementById('minor-badge').textContent = `🔵 ${data.issueCounts.minor} Minor`;
-
-            // Code Viewer
-            const codeBlock = document.getElementById('code-block');
-            codeBlock.textContent = data.fileContent;
-            Prism.highlightElement(codeBlock); // Apply syntax highlighting
-            addLineNumbers();
-
-            // Issue Lists
-            const staticList = document.getElementById('static-issues-list');
-            const llmList = document.getElementById('llm-issues-list');
-            staticList.innerHTML = '';
-            llmList.innerHTML = '';
-
-            data.findings.forEach(issue => {
-                const issueElement = createIssueElement(issue);
-                if (issue.type === 'static') {
-                    staticList.appendChild(issueElement);
-                } else {
-                    llmList.appendChild(issueElement);
-                }
-            });
-        }
-
-        function createIssueElement(issue) {
-            const severityColors = {
-                critical: 'border-red-500',
-                major: 'border-orange-500',
-                minor: 'border-blue-500'
-            };
-            const element = document.createElement('div');
-            element.className = `p-3 bg-gray-800 rounded-md border-l-4 ${severityColors[issue.severity]} cursor-pointer hover:bg-gray-700 transition`;
-            element.innerHTML = `
-                <p class="font-semibold text-white">L${issue.line}: ${issue.message}</p>
-                <p class="text-sm text-gray-400 mt-1">${issue.description}</p>
+            // --- Header Info ---
+            document.getElementById('file-name').innerHTML = `
+                <svg class="w-6 h-6 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                ${data.filename}
             `;
-            element.addEventListener('click', () => {
-                highlightLine(issue.line);
+
+            // --- Calculate Stats ---
+            const counts = { critical: 0, major: 0, minor: 0, info: 0 };
+            data.issues.forEach(i => {
+                const sev = i.severity.toLowerCase();
+                if (sev.includes('critical')) counts.critical++;
+                else if (sev.includes('major') || sev.includes('error')) counts.major++;
+                else if (sev.includes('minor') || sev.includes('warning')) counts.minor++;
+                else counts.info++;
             });
-            return element;
+
+            // --- Badges ---
+            const badgesDiv = document.getElementById('badges-container');
+            if (counts.critical > 0) badgesDiv.innerHTML += `<span class="bg-red-500/20 text-red-400 border border-red-500/50 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">${counts.critical} Critical</span>`;
+            if (counts.major > 0) badgesDiv.innerHTML += `<span class="bg-orange-500/20 text-orange-400 border border-orange-500/50 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">${counts.major} Major</span>`;
+            if (counts.minor > 0) badgesDiv.innerHTML += `<span class="bg-blue-500/20 text-blue-400 border border-blue-500/50 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">${counts.minor} Minor</span>`;
+
+            // --- Code Viewer ---
+            const codeBlock = document.getElementById('code-block');
+            codeBlock.textContent = data.code;
+            
+            // Detect language for syntax highlighting
+            const ext = data.filename.split('.').pop();
+            const langMap = { 'py': 'python', 'java': 'java', 'js': 'javascript', 'cpp': 'cpp', 'c': 'c' };
+            const prismClass = langMap[ext] || 'none';
+            codeBlock.className = `language-${prismClass}`;
+            document.getElementById('lang-display').textContent = prismClass.toUpperCase();
+
+            // Apply syntax highlighting
+            Prism.highlightElement(codeBlock);
+            addLineNumbers(data.code);
+
+            // --- Issues List ---
+            const issuesList = document.getElementById('issues-list');
+            
+            if (data.issues.length === 0) {
+                issuesList.innerHTML = `<p class="text-green-400 text-center mt-10">✅ Clean code! No issues found.</p>`;
+                return;
+            }
+
+            data.issues.forEach((issue, index) => {
+                const card = document.createElement('div');
+                
+                // Color coding based on severity
+                let borderClass = 'border-l-4 border-gray-600';
+                let bgClass = 'bg-gray-700/30';
+                const s = issue.severity.toLowerCase();
+                if (s.includes('critical')) { borderClass = 'border-l-4 border-red-500'; bgClass = 'bg-red-900/10'; }
+                else if (s.includes('major') || s.includes('error')) { borderClass = 'border-l-4 border-orange-500'; bgClass = 'bg-orange-900/10'; }
+                else if (s.includes('minor') || s.includes('warning')) { borderClass = 'border-l-4 border-blue-500'; bgClass = 'bg-blue-900/10'; }
+
+                card.className = `p-4 rounded-md ${bgClass} ${borderClass} cursor-pointer hover:bg-gray-700/50 transition duration-200 group`;
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-1">
+                        <span class="text-xs font-mono text-gray-500 bg-gray-800 px-2 py-0.5 rounded">Line ${issue.line}</span>
+                        <span class="text-xs uppercase font-bold tracking-wider opacity-70">${issue.source}</span>
+                    </div>
+                    <p class="font-medium text-gray-200 text-sm">${issue.message}</p>
+                `;
+                
+                card.onclick = () => scrollToLine(issue.line, card);
+                issuesList.appendChild(card);
+            });
         }
 
-        function addLineNumbers() {
-             const pre = document.querySelector('pre.code-viewer');
-             const code = pre.querySelector('code');
-             const lines = code.innerHTML.split('\\n');
-             const numberedCode = lines.map((line, i) => `<span class="line-number pr-4 text-gray-500">${i + 1}</span>${line}`).join('\\n');
-             code.innerHTML = numberedCode;
+        // --- Helper: Add Line Numbers ---
+        function addLineNumbers(code) {
+            const codeEl = document.getElementById('code-block');
+            const lines = code.split('\n');
+            // We rebuild the HTML to insert line numbers. 
+            // Note: Prism has already tokenized the code, so we need to be careful.
+            // A simpler approach for visual line numbers is CSS counters, but for highlighting we use a wrapper.
+            
+            // Re-run highlighting to be safe
+            codeEl.innerHTML = lines.map((line, i) => 
+                `<div id="line-${i+1}" class="table-row hover:bg-gray-800/50 w-full">
+                    <span class="table-cell text-right select-none text-gray-600 pr-4 w-10 border-r border-gray-800 mr-4 text-xs align-top pt-0.5">${i+1}</span>
+                    <span class="table-cell pl-4 align-top w-full">${line || ' '}</span>
+                 </div>`
+            ).join('');
         }
-        
-        let highlightedLine = null;
-        function highlightLine(lineNumber) {
-            const lines = document.querySelectorAll('pre.code-viewer code .line-number');
-            if (highlightedLine) {
-                 highlightedLine.parentElement.classList.remove('line-highlight');
+
+        // --- Helper: Scroll & Highlight ---
+        let activeHighlight = null;
+        let activeCard = null;
+
+        function scrollToLine(lineNum, cardEl) {
+            // 1. Remove old highlights
+            if (activeHighlight) activeHighlight.classList.remove('bg-yellow-500/10', 'border-l-2', 'border-yellow-500');
+            if (activeCard) activeCard.classList.remove('ring-1', 'ring-blue-500', 'bg-gray-700');
+
+            // 2. Find new line element
+            const lineEl = document.getElementById(`line-${lineNum}`);
+            if (lineEl) {
+                // Highlight line
+                lineEl.classList.add('bg-yellow-500/10');
+                lineEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                activeHighlight = lineEl;
             }
-            if (lineNumber > 0 && lineNumber <= lines.length) {
-                const targetLine = lines[lineNumber - 1];
-                targetLine.parentElement.classList.add('line-highlight');
-                targetLine.parentElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                highlightedLine = targetLine;
-            }
+
+            // 3. Highlight the card in the sidebar
+            cardEl.classList.add('ring-1', 'ring-blue-500', 'bg-gray-700');
+            activeCard = cardEl;
         }
     </script>
 </body>
