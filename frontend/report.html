@@ -44,7 +44,12 @@
                     </h1>
                     <p class="text-sm text-gray-400 mt-1">AI-Powered Code Review</p>
                 </div>
-                <div class="flex items-center space-x-6">
+                <div class="flex items-center space-x-8">
+                    <!-- Score Display -->
+                    <div class="text-center">
+                        <div id="health-score" class="text-3xl font-bold text-white">--</div>
+                        <p class="text-xs text-gray-400 uppercase tracking-wide">Code Score</p>
+                    </div>
                     <div id="badges-container" class="flex space-x-2">
                         <!-- Badges injected by JS -->
                     </div>
@@ -77,7 +82,6 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', async () => {
-            // 1. Get Report ID from URL
             const pathSegments = window.location.pathname.split('/');
             const reportId = pathSegments[pathSegments.length - 1];
 
@@ -86,7 +90,6 @@
                 return;
             }
 
-            // 2. Fetch Real Data from Backend
             try {
                 const response = await fetch(`/api/report/${reportId}`);
                 if (!response.ok) throw new Error("Report not found");
@@ -103,7 +106,6 @@
         });
 
         function renderReport(data) {
-            // Hide spinner, show content
             document.getElementById('loading-spinner').classList.add('hidden');
             document.getElementById('report-container').classList.remove('hidden');
 
@@ -113,7 +115,7 @@
                 ${data.filename}
             `;
 
-            // --- Calculate Stats ---
+            // --- Calculate Stats and Score ---
             const counts = { critical: 0, major: 0, minor: 0, info: 0 };
             data.issues.forEach(i => {
                 const sev = i.severity.toLowerCase();
@@ -122,6 +124,22 @@
                 else if (sev.includes('minor') || sev.includes('warning')) counts.minor++;
                 else counts.info++;
             });
+
+            // Score Calculation (Max 100, Deduct points)
+            let score = 100;
+            score -= (counts.critical * 15);
+            score -= (counts.major * 5);
+            score -= (counts.minor * 2);
+            if (score < 0) score = 0;
+
+            const scoreEl = document.getElementById('health-score');
+            scoreEl.textContent = score;
+            
+            // Color code the score
+            if (score >= 80) scoreEl.className = "text-3xl font-bold text-green-400";
+            else if (score >= 50) scoreEl.className = "text-3xl font-bold text-yellow-400";
+            else scoreEl.className = "text-3xl font-bold text-red-500";
+
 
             // --- Badges ---
             const badgesDiv = document.getElementById('badges-container');
@@ -133,14 +151,12 @@
             const codeBlock = document.getElementById('code-block');
             codeBlock.textContent = data.code;
             
-            // Detect language for syntax highlighting
             const ext = data.filename.split('.').pop();
             const langMap = { 'py': 'python', 'java': 'java', 'js': 'javascript', 'cpp': 'cpp', 'c': 'c' };
             const prismClass = langMap[ext] || 'none';
             codeBlock.className = `language-${prismClass}`;
             document.getElementById('lang-display').textContent = prismClass.toUpperCase();
 
-            // Apply syntax highlighting
             Prism.highlightElement(codeBlock);
             addLineNumbers(data.code);
 
@@ -155,7 +171,6 @@
             data.issues.forEach((issue, index) => {
                 const card = document.createElement('div');
                 
-                // Color coding based on severity
                 let borderClass = 'border-l-4 border-gray-600';
                 let bgClass = 'bg-gray-700/30';
                 const s = issue.severity.toLowerCase();
@@ -177,15 +192,9 @@
             });
         }
 
-        // --- Helper: Add Line Numbers ---
         function addLineNumbers(code) {
             const codeEl = document.getElementById('code-block');
             const lines = code.split('\n');
-            // We rebuild the HTML to insert line numbers. 
-            // Note: Prism has already tokenized the code, so we need to be careful.
-            // A simpler approach for visual line numbers is CSS counters, but for highlighting we use a wrapper.
-            
-            // Re-run highlighting to be safe
             codeEl.innerHTML = lines.map((line, i) => 
                 `<div id="line-${i+1}" class="table-row hover:bg-gray-800/50 w-full">
                     <span class="table-cell text-right select-none text-gray-600 pr-4 w-10 border-r border-gray-800 mr-4 text-xs align-top pt-0.5">${i+1}</span>
@@ -194,25 +203,20 @@
             ).join('');
         }
 
-        // --- Helper: Scroll & Highlight ---
         let activeHighlight = null;
         let activeCard = null;
 
         function scrollToLine(lineNum, cardEl) {
-            // 1. Remove old highlights
-            if (activeHighlight) activeHighlight.classList.remove('bg-yellow-500/10', 'border-l-2', 'border-yellow-500');
+            if (activeHighlight) activeHighlight.classList.remove('bg-yellow-500/10');
             if (activeCard) activeCard.classList.remove('ring-1', 'ring-blue-500', 'bg-gray-700');
 
-            // 2. Find new line element
             const lineEl = document.getElementById(`line-${lineNum}`);
             if (lineEl) {
-                // Highlight line
                 lineEl.classList.add('bg-yellow-500/10');
                 lineEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 activeHighlight = lineEl;
             }
 
-            // 3. Highlight the card in the sidebar
             cardEl.classList.add('ring-1', 'ring-blue-500', 'bg-gray-700');
             activeCard = cardEl;
         }

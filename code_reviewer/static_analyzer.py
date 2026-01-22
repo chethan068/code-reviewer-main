@@ -54,7 +54,7 @@ def analyze_java(file_content):
                             'line': int(error.get('line', 0)),
                             'severity': error.get('severity', 'info'),
                             'message': error.get('message'),
-                            'source': 'Checkstyle (Static)'
+                            'source': 'Static' # Updated label
                         })
             except ET.ParseError:
                 print("Error parsing Checkstyle XML output.")
@@ -89,7 +89,7 @@ def analyze_python(file_content):
                         'line': int(error.get('line', 0)),
                         'severity': error.get('type', 'warning'), # convention, refactor, warning, error
                         'message': f"{error.get('message-id')}: {error.get('message')}",
-                        'source': 'Pylint (Static)'
+                        'source': 'Static' # Updated label
                     })
             except json.JSONDecodeError:
                 pass # Pylint sometimes outputs non-JSON text if config is missing
